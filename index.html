@@ -16,15 +16,17 @@
     .chip-btn { padding: 6px 12px; border: 1px solid #dadce0; border-radius: 20px; background: white; cursor: pointer; font-size: 13px; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
     .chip-btn:hover { background: #f1f3f4; }
     
-    /* Ensemble Chips (Indigo/Purple accent) */
+    /* Ensemble Chips (Purple accent) */
+    .chip-btn.ensemble-chip { border-color: #d1c4e9; color: #4527a0; }
+    .chip-btn.ensemble-chip:hover { background: #ede7f6; }
     .chip-btn.ensemble-chip.active { background: #5e35b1; color: white; border-color: #5e35b1; }
     
     /* Voice Part Chips (Blue accent) */
+    .chip-btn.part-chip { border-color: #bbdefb; color: #1565c0; }
+    .chip-btn.part-chip:hover { background: #e3f2fd; }
     .chip-btn.part-chip.active { background: #1a73e8; color: white; border-color: #1a73e8; }
 
-    /* Playlist Chips */
-    .chip-btn.director-pl { border-color: #ceead6; background: #f6fdf8; color: #137333; }
-    .chip-btn.director-pl:hover { background: #e6f4ea; }
+    /* Student Saved Playlist Chips */
     .chip-btn.student-pl { border-color: #feefc3; background: #fffdf5; color: #b06000; }
     .chip-btn.student-pl:hover { background: #fef7e0; }
     .del-pl { margin-left: 6px; font-weight: bold; opacity: 0.6; padding: 0 4px; }
@@ -40,20 +42,21 @@
     .ctrl-btn:hover { background: #e8eaed; }
     .ctrl-btn.active { background: #202124; color: white; border-color: #202124; }
 
-    /* Two-Column Workspace */
-    .workspace { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-top: 16px; }
-    @media (max-width: 680px) { .workspace { grid-template-columns: 1fr; } }
+    /* Stacked Workspace (Playlist above Track Library) */
+    .workspace { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
     
     .panel { border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px; background: #fff; }
+    .panel.queue-panel { border-color: #c6dafc; background: #fafcff; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
     
-    .track-list { list-style: none; padding: 0; margin: 0; max-height: 360px; overflow-y: auto; }
+    .track-list { list-style: none; padding: 0; margin: 0; max-height: 300px; overflow-y: auto; }
     .track-item { padding: 10px 8px; border-bottom: 1px solid #f1f3f4; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
     .track-item:hover { background: #f8f9fa; }
     .track-item.playing { background: #e8f0fe; color: #1a73e8; font-weight: 600; border-radius: 6px; }
     .track-info { cursor: pointer; flex: 1; }
     .track-tags { font-size: 11px; color: #5f6368; display: block; margin-top: 2px; font-weight: normal; }
     .ensemble-badge { color: #5e35b1; font-weight: 500; }
+    .part-badge { color: #1a73e8; font-weight: 500; }
     
     .icon-btn { padding: 5px 9px; border: 1px solid #dadce0; border-radius: 4px; background: white; cursor: pointer; font-size: 12px; color: #3c4043; }
     .icon-btn:hover { background: #f1f3f4; }
@@ -81,18 +84,13 @@
         <div class="chip-row" id="partContainer"></div>
       </div>
 
-      <div id="directorPlaylistSection" style="display:none;">
-        <div class="section-label">3. Director Playlists (Click to Load Queue)</div>
-        <div class="chip-row" id="directorPlaylistContainer"></div>
-      </div>
-
       <div id="studentPlaylistSection" style="display:none;">
         <div class="section-label">My Saved Playlists</div>
         <div class="chip-row" id="studentPlaylistContainer"></div>
       </div>
 
       <div class="player-box">
-        <div class="now-playing" id="nowPlaying">Select a track or load a playlist to practice</div>
+        <div class="now-playing" id="nowPlaying">Select an ensemble and voice part to load your practice queue</div>
         <audio id="audioPlayer" controls playsinline></audio>
         <div class="controls-row">
           <div class="control-group">
@@ -110,25 +108,27 @@
       </div>
 
       <div class="workspace">
-        <div class="panel">
+        <!-- Playlist / Practice Queue moved above Track Library -->
+        <div class="panel queue-panel">
           <div class="panel-header">
-            <span>Track Library (<span id="libCount">0</span>)</span>
-            <button class="icon-btn" onclick="queueAllFiltered()">+ Queue All</button>
-          </div>
-          <ul class="track-list" id="trackList"></ul>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <span>Up Next / Practice Queue (<span id="queueCount">0</span>)</span>
+            <span>Playlist / Practice Queue (<span id="queueCount">0</span>)</span>
             <button class="icon-btn" onclick="clearQueue()">Clear</button>
           </div>
           <ul class="track-list" id="queueList"></ul>
           
           <div class="save-bar">
-            <input type="text" id="playlistNameInput" placeholder="Name this queue to save...">
+            <input type="text" id="playlistNameInput" placeholder="Name this playlist to save...">
             <button class="primary-btn" onclick="saveCurrentQueue()">Save</button>
           </div>
+        </div>
+
+        <!-- Track Library -->
+        <div class="panel">
+          <div class="panel-header">
+            <span>Track Library (<span id="libCount">0</span>)</span>
+            <button class="icon-btn" onclick="reloadFilteredToQueue()">Load All to Queue</button>
+          </div>
+          <ul class="track-list" id="trackList"></ul>
         </div>
       </div>
     </div>
@@ -139,8 +139,8 @@
 
   <script>
     let allTracks = [];
-    let selectedEnsembles = new Set();
-    let selectedParts = new Set();
+    let selectedEnsemble = null;
+    let selectedPart = null;
     let practiceQueue = [];
     let currentQueueIndex = -1;
     let currentSpeed = 1.0;
@@ -173,24 +173,18 @@
         let title = fileName.replace(/\.mp3$/i, '');
         let ensembles = [];
         let parts = [];
-        let playlists = [];
 
-        // 1. Extract Director Playlists inside {curly braces}
-        const playlistMatch = title.match(/\{(.*?)\}/);
-        if (playlistMatch) {
-          title = title.replace(playlistMatch[0], '');
-          playlists = playlistMatch[1].split(',').map(p => p.trim()).filter(p => p !== '');
-        }
+        // Strip any legacy {curly braces} cleanly from the visible song title
+        title = title.replace(/\{.*?\}/g, '');
 
-        // 2. Extract Voice Parts inside [brackets]
+        // Extract Voice Parts inside [brackets]
         const partMatch = title.match(/\[(.*?)\]/);
         if (partMatch) {
           title = title.replace(partMatch[0], '');
           parts = partMatch[1].split(',').map(p => p.trim()).filter(p => p !== '');
         }
 
-        // 3. Extract Ensembles inside the LAST set of (parentheses)
-        // Using the last (...) preserves earlier parentheses in titles like "Song (mm. 24-38)"
+        // Extract Ensembles inside the LAST set of (parentheses)
         const allParens = [...title.matchAll(/\(([^()]*)\)/g)];
         if (allParens.length > 0) {
           const lastParen = allParens[allParens.length - 1];
@@ -203,7 +197,6 @@
           title: title.trim(),
           ensembles: ensembles,
           parts: parts,
-          playlists: playlists,
           streamUrl: 'mp3/' + encodeURIComponent(fileName)
         });
       });
@@ -225,25 +218,42 @@
 
       setupAudioListeners();
       renderFilterButtons();
-      renderDirectorPlaylists();
       renderStudentPlaylists();
       renderTracks();
       renderQueue();
     }
 
-    // --- FILTERING ---
+    // --- SINGLE-SELECT FILTERING & AUTO-QUEUE ---
     function getFilteredTracks() {
       return allTracks.filter(track => {
-        // Must match all selected ensembles
-        for (let ens of selectedEnsembles) {
-          if (!track.ensembles.includes(ens)) return false;
-        }
-        // Must match all selected voice parts
-        for (let part of selectedParts) {
-          if (!track.parts.includes(part)) return false;
-        }
+        if (selectedEnsemble && !track.ensembles.includes(selectedEnsemble)) return false;
+        if (selectedPart && !track.parts.includes(selectedPart)) return false;
         return true;
       });
+    }
+
+    function handleFilterChange() {
+      renderTracks();
+      const filtered = getFilteredTracks();
+
+      // Auto-populate Playlist / Practice Queue whenever an ensemble or voice part is active
+      if (selectedEnsemble || selectedPart) {
+        practiceQueue = [...filtered];
+        currentQueueIndex = -1;
+        renderQueue();
+
+        const nowPlaying = document.getElementById('nowPlaying');
+        if (practiceQueue.length > 0) {
+          nowPlaying.textContent = `Ready (${practiceQueue.length} track${practiceQueue.length === 1 ? '' : 's'}) — tap track 1 below to start`;
+        } else {
+          nowPlaying.textContent = 'No tracks match this ensemble and voice part combination';
+        }
+      } else {
+        practiceQueue = [];
+        currentQueueIndex = -1;
+        renderQueue();
+        document.getElementById('nowPlaying').textContent = 'Select an ensemble and voice part to load your practice queue';
+      }
     }
 
     function renderFilterButtons() {
@@ -255,7 +265,7 @@
         t.parts.forEach(p => partSet.add(p));
       });
 
-      // Render Ensemble Row
+      // Ensemble Row (Single-select)
       if (ensembleSet.size > 0) {
         document.getElementById('ensembleSection').style.display = 'block';
         const ensContainer = document.getElementById('ensembleContainer');
@@ -266,20 +276,21 @@
           btn.className = 'chip-btn ensemble-chip';
           btn.textContent = ens;
           btn.onclick = () => {
-            if (selectedEnsembles.has(ens)) {
-              selectedEnsembles.delete(ens);
+            if (selectedEnsemble === ens) {
+              selectedEnsemble = null;
               btn.classList.remove('active');
             } else {
-              selectedEnsembles.add(ens);
+              ensContainer.querySelectorAll('.ensemble-chip').forEach(b => b.classList.remove('active'));
+              selectedEnsemble = ens;
               btn.classList.add('active');
             }
-            renderTracks();
+            handleFilterChange();
           };
           ensContainer.appendChild(btn);
         });
       }
 
-      // Render Voice Part Row
+      // Voice Part Row (Single-select)
       if (partSet.size > 0) {
         document.getElementById('partSection').style.display = 'block';
         const partContainer = document.getElementById('partContainer');
@@ -290,14 +301,15 @@
           btn.className = 'chip-btn part-chip';
           btn.textContent = part;
           btn.onclick = () => {
-            if (selectedParts.has(part)) {
-              selectedParts.delete(part);
+            if (selectedPart === part) {
+              selectedPart = null;
               btn.classList.remove('active');
             } else {
-              selectedParts.add(part);
+              partContainer.querySelectorAll('.part-chip').forEach(b => b.classList.remove('active'));
+              selectedPart = part;
               btn.classList.add('active');
             }
-            renderTracks();
+            handleFilterChange();
           };
           partContainer.appendChild(btn);
         });
@@ -310,7 +322,7 @@
         pieces.push(`<span class="ensemble-badge">${track.ensembles.join(', ')}</span>`);
       }
       if (track.parts.length > 0) {
-        pieces.push(track.parts.join(' • '));
+        pieces.push(`<span class="part-badge">${track.parts.join(' • ')}</span>`);
       }
       return pieces.join(' — ');
     }
@@ -329,7 +341,7 @@
       document.getElementById('libCount').textContent = filtered.length;
 
       if (filtered.length === 0) {
-        list.innerHTML = '<li style="padding:12px; color:#666; font-size:13px;">No tracks match all selected filters.</li>';
+        list.innerHTML = '<li style="padding:12px; color:#666; font-size:13px;">No tracks match the selected filters.</li>';
         return;
       }
 
@@ -354,34 +366,6 @@
       });
     }
 
-    // --- DIRECTOR PLAYLISTS ---
-    function renderDirectorPlaylists() {
-      const plSet = new Set();
-      allTracks.forEach(t => t.playlists.forEach(p => plSet.add(p)));
-
-      if (plSet.size === 0) return;
-      document.getElementById('directorPlaylistSection').style.display = 'block';
-      const container = document.getElementById('directorPlaylistContainer');
-      container.innerHTML = '';
-
-      Array.from(plSet).sort().forEach(plName => {
-        const btn = document.createElement('button');
-        btn.className = 'chip-btn director-pl';
-        btn.textContent = `▶ ${plName}`;
-        btn.onclick = () => {
-          const matching = getFilteredTracks().filter(t => t.playlists.includes(plName));
-          if (matching.length === 0) {
-            alert(`No tracks in "${plName}" match your currently selected ensemble/voice filters.`);
-            return;
-          }
-          practiceQueue = [...matching];
-          renderQueue();
-          playQueueIndex(0);
-        };
-        container.appendChild(btn);
-      });
-    }
-
     // --- STUDENT SAVED PLAYLISTS ---
     function getSavedPlaylists() {
       try {
@@ -399,7 +383,7 @@
         return;
       }
       if (practiceQueue.length === 0) {
-        alert('Add at least one track to your Practice Queue first.');
+        alert('Select an ensemble/voice part or add tracks to your playlist first.');
         return;
       }
 
@@ -465,13 +449,10 @@
       }
     }
 
-    function queueAllFiltered() {
-      const filtered = getFilteredTracks();
-      practiceQueue.push(...filtered);
+    function reloadFilteredToQueue() {
+      practiceQueue = [...getFilteredTracks()];
+      currentQueueIndex = -1;
       renderQueue();
-      if (currentQueueIndex === -1 && practiceQueue.length > 0) {
-        playQueueIndex(0);
-      }
     }
 
     function removeFromQueue(index) {
@@ -510,7 +491,7 @@
       document.getElementById('queueCount').textContent = practiceQueue.length;
 
       if (practiceQueue.length === 0) {
-        list.innerHTML = '<li style="padding:12px; color:#666; font-size:13px;">Click "+ Add" on tracks to build a practice playlist.</li>';
+        list.innerHTML = '<li style="padding:12px; color:#666; font-size:13px;">Select an ensemble and voice part above to populate this playlist automatically.</li>';
         return;
       }
 
