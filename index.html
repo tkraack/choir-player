@@ -44,6 +44,7 @@
     .control-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .ctrl-btn { padding: 6px 10px; border: 1px solid #ccc; border-radius: 6px; background: white; cursor: pointer; font-size: 12px; }
     .ctrl-btn:hover { background: #e8eaed; }
+    .ctrl-btn:active { transform: scale(0.97); }
     .ctrl-btn.active { background: #202124; color: white; border-color: #202124; }
     .shortcut-hint { font-size: 11px; color: #5f6368; margin-top: 8px; }
     kbd { background: #ffffff; border: 1px solid #dadce0; border-radius: 3px; padding: 1px 5px; font-family: inherit; font-size: 11px; color: #3c4043; }
@@ -77,7 +78,7 @@
     <div class="app-header">
       <h1 class="app-title">Rehearsal Tracks 🎶</h1>
       <p class="instructions">
-        <strong>How to use:</strong> Pick your <strong>Ensemble</strong> and <strong>Voice Part</strong> below to load your tracks automatically, then tap any song in the playlist to listen. Use <strong>Tempo</strong> to slow down tricky passages, toggle <strong>Playback</strong> to loop a single track or your whole queue, and reorder (<strong>↑ ↓</strong>), remove (<strong>×</strong>), or save custom playlists to this device.
+        <strong>How to use:</strong> Pick your <strong>Ensemble</strong> and <strong>Voice Part</strong> below to load your tracks automatically, then tap any song in the playlist to listen. Use <strong>Tempo</strong> to slow down tricky passages, tap <strong>↺ 5s</strong> to repeat a phrase, toggle <strong>Playback</strong> to loop a track or queue, and reorder (<strong>↑ ↓</strong>), remove (<strong>×</strong>), or save custom playlists to this device.
       </p>
     </div>
 
@@ -111,12 +112,12 @@
             <button class="ctrl-btn speed-btn" onclick="setSpeed(1.15, this)">1.15x</button>
           </div>
           <div class="control-group">
-            <span>Playback:</span>
+            <button class="ctrl-btn" onclick="jumpBack(5)" title="Rewind 5 seconds (Shortcut: R)">↺ 5s</button>
             <button class="ctrl-btn" id="modeBtn" onclick="cyclePlayMode()">Mode: Loop Playlist</button>
           </div>
         </div>
         <div class="shortcut-hint">
-          Keyboard shortcuts: <kbd>Space</kbd> Play/Pause &nbsp;•&nbsp; <kbd>←</kbd> Previous / Restart &nbsp;•&nbsp; <kbd>→</kbd> Next Track
+          Keyboard shortcuts: <kbd>Space</kbd> Play/Pause &nbsp;•&nbsp; <kbd>R</kbd> Back 5s &nbsp;•&nbsp; <kbd>←</kbd> Previous / Restart &nbsp;•&nbsp; <kbd>→</kbd> Next Track
         </div>
       </div>
 
@@ -228,6 +229,13 @@
       renderQueue();
     }
 
+    // --- JUMP BACK ---
+    function jumpBack(seconds) {
+      const player = document.getElementById('audioPlayer');
+      if (!player.src) return;
+      player.currentTime = Math.max(0, player.currentTime - seconds);
+    }
+
     // --- KEYBOARD SHORTCUTS ---
     function setupKeyboardShortcuts() {
       document.addEventListener('keydown', function(e) {
@@ -249,6 +257,10 @@
           } else {
             player.pause();
           }
+        } else if (e.key === 'r' || e.key === 'R') {
+          if (!player.src) return;
+          e.preventDefault();
+          jumpBack(5);
         } else if (e.key === 'ArrowRight') {
           if (practiceQueue.length === 0) return;
           e.preventDefault();
